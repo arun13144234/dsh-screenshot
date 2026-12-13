@@ -11,6 +11,21 @@ English | [中文](README.zh-CN.md)
 > **Platform:** Windows 10/11 only. The window hiding and screen capture are Win32 calls; other
 > platforms need a different native backend.
 
+## Compatibility
+
+| DSH release | Plugin release |
+|---|---|
+| 0.3.0-rc.1 and newer | **0.4.0** — routes declare `auth` and check the admitted `peer` |
+| 0.2.x | 0.3.0 and older |
+
+If a capture answers **`HTTP 400`** with an empty body, you are running an older plugin on a newer
+DSH: the 0.2-era route called `ctx.connection.requestRejection(req)`, that service no longer exists,
+and the call throws before the handler can answer — the server turns the rejection into a bare 400.
+Upgrade to 0.4.0.
+
+A failing capture now also shows what failed next to the icon (`HTTP 403`, `请求超时 12s`, …), so a
+broken request no longer looks like a dead button.
+
 ## Why
 
 Screenshotting *the app you chat in* is awkward: every screenshot tool captures the chat window too.

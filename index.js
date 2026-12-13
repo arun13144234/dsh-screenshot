@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const inject = ['webServer', 'connection']
+export const inject = ['webServer']
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SCRIPTS = join(HERE, 'scripts')
@@ -125,20 +125,19 @@ async function restoreWindow(targetFile) {
 }
 
 export function apply(ctx) {
-  const rejection = (req, res) => {
-    const status = ctx.connection.requestRejection(req)
-    if (status === undefined) return false
-    res.statusCode = status
-    res.end()
-    return true
-  }
-
   ctx.effect(() =>
     ctx.webServer.register({
       kind: 'exact',
       path: SNIP_PATH,
-      handler: async (req, res) => {
-        if (rejection(req, res)) return
+      auth: 'required',
+      handler: async (req, res, peer) => {
+        // DSH 0.3 replaced ctx.connection.requestRejection(req) with an
+        // admission decision the server makes before dispatch: the route
+        // declares `auth` and the handler receives the admitted Peer.
+        if (peer === undefined || peer.principal.kind !== 'owner') {
+          sendJson(res, 403, { ok: false, reason: 'failed', message: 'owner access required' })
+          return
+        }
         if (req.method !== 'POST') {
           res.statusCode = 405
           res.setHeader('allow', 'POST')

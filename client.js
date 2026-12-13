@@ -179,12 +179,13 @@ window.__ModuleLoader__.load({
       const flash = React.useCallback((message) => {
         setNote(message)
         setPhase('error')
+        if (typeof console !== 'undefined' && console.error) console.error('[dsh-screenshot]', message)
         if (noteTimer !== 0) clearTimeout(noteTimer)
         noteTimer = setTimeout(() => {
           noteTimer = 0
           setPhase('idle')
           setNote('')
-        }, 6000)
+        }, 20000)
       }, [])
 
       const capture = React.useCallback(
@@ -193,15 +194,31 @@ window.__ModuleLoader__.load({
           setPanel(false)
           setPhase('busy')
           setNote('')
+          const controller = new AbortController()
+          const abortTimer = setTimeout(() => controller.abort(), 12000)
           try {
-            const response = await fetch('/dsh-screenshot/snip', {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ title: document.title, hide: chosen === 'hide' }),
-            })
+            let response
+            try {
+              response = await fetch('/dsh-screenshot/snip', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ title: document.title, hide: chosen === 'hide' }),
+                signal: controller.signal,
+              })
+            } catch (error) {
+              const aborted = error && error.name === 'AbortError'
+              flash(aborted ? '请求超时 12s：Host 未响应' : `请求失败：${String(error && error.message ? error.message : error)}`)
+              return
+            } finally {
+              clearTimeout(abortTimer)
+            }
+            if (!response.ok) {
+              flash(`HTTP ${response.status}：路由拒绝了请求`)
+              return
+            }
             const payload = await response.json().catch(() => null)
             if (payload === null) {
-              flash(t('failed'))
+              flash('响应不是 JSON')
               return
             }
             if (payload.ok !== true) {
@@ -304,6 +321,28 @@ window.__ModuleLoader__.load({
             h('circle', { cx: 8, cy: 8, r: 1.7, fill: 'currentColor', opacity: 0.9 }),
           ),
         ),
+        phase === 'error' && note !== ''
+          ? h(
+              'span',
+              {
+                role: 'status',
+                style: {
+                  marginLeft: 6,
+                  maxWidth: 260,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  fontSize: 11,
+                  lineHeight: '16px',
+                  padding: '1px 6px',
+                  borderRadius: 6,
+                  color: 'var(--dsw-alias-state-error-primary)',
+                  background: 'var(--dsw-alias-bg-layer-2)',
+                },
+              },
+              note,
+            )
+          : null,
         panel && !busy
           ? h(
               'div',
